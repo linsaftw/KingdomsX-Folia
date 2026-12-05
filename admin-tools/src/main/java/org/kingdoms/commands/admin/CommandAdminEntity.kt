@@ -9,7 +9,6 @@ import org.bukkit.entity.LivingEntity
 import org.bukkit.entity.TextDisplay
 import org.bukkit.entity.Zombie
 import org.bukkit.permissions.PermissionDefault
-import org.bukkit.scheduler.BukkitRunnable
 import org.kingdoms.admintools.AdminToolsLang
 import org.kingdoms.commands.CommandContext
 import org.kingdoms.commands.CommandResult
@@ -19,6 +18,7 @@ import org.kingdoms.commands.annotations.Cmd
 import org.kingdoms.commands.annotations.CmdParent
 import org.kingdoms.commands.annotations.CmdPerm
 import org.kingdoms.data.Pair
+import org.kingdoms.platform.folia.FoliaUtil
 import org.kingdoms.locale.MessageHandler
 import org.kingdoms.server.permission.PermissionDefaultValue
 import org.kingdoms.utils.LocationUtils
@@ -47,10 +47,10 @@ class CommandAdminEntity : KingdomsCommand() {
 
         val total = AtomicInteger()
         val player = context.senderAsPlayer()
-        object : BukkitRunnable() {
-            var times = stay
-            var looping = false
-            override fun run() {
+        var times = stay
+        var looping = false
+        // Folia: BukkitRunnable is unsupported, so the scan runs on the player's region thread via the entity scheduler.
+        FoliaUtil.runRepeatingOnEntity(plugin, player, 0L, 5L) {
                 for (entity in player.getNearbyEntities(radius, radius, radius)) {
                     if (!looping) {
                         val loc = entity.location
@@ -82,9 +82,9 @@ class CommandAdminEntity : KingdomsCommand() {
                     context.`var`("total", total)
                     context.sendMessage(AdminToolsLang.COMMAND_ADMIN_ENTITY_FOUND)
                 }
-                if (--times <= 0) cancel()
-            }
-        }.runTaskTimer(plugin, 0L, 5L)
+                // true stops the repeating task
+                --times <= 0
+        }
 
         return CommandResult.SUCCESS
     }
